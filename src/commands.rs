@@ -1,11 +1,13 @@
 mod build;
 mod convert;
+mod diff;
 mod diversion;
 mod fetch;
 mod json_to_yaml;
 
 use build::Build;
 use convert::Convert;
+use diff::Diff;
 use diversion::Diversion;
 use fetch::Fetch;
 use json_to_yaml::JsonToYaml;
@@ -19,6 +21,7 @@ use anyhow::{Result, ensure};
 pub enum Command {
     Build(Build),
     Convert(Convert),
+    Diff(Diff),
     Diversion(Diversion),
     Fetch(Fetch),
     JsonToYaml(JsonToYaml),

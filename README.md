@@ -38,3 +38,17 @@ nihongoka-source2-kit json-to-yaml japanese.json --base english.yaml -o japanese
 ```
 
 `--base` を指定すると、原文 YAML のキー順で出力し、原文にないキーは警告して除外する。省略すると入力 JSON の順序を維持する。
+
+## 翻訳キーの差分を確認する
+
+```sh
+# 直前のコミットからの原文の変更
+nihongoka-source2-kit diff --base HEAD^
+
+# 前回の配布コミットからの日本語訳の変更を JSON で取得
+nihongoka-source2-kit diff --base "$DOTA2_LAST_RELEASE_SHA" --language japanese --json
+```
+
+各コミットの `.nihongoka.yaml` にあるファイルを対象に、キーの追加（A）・値の変更（M）・削除（R）をファイル別と合計で表示する。キーの並べ替えや値が同じ書式変更は数えない。
+
+比較先は既定で `HEAD`。別のコミットを指定するには `--head` を使う。未コミットの変更は含まない。初回配布などで `--base` を省略すると、全キーを追加として集計する。

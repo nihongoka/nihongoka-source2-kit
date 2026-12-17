@@ -50,12 +50,13 @@ fn main() -> ExitCode {
 fn run(cli: Cli) -> anyhow::Result<()> {
     let repository = || {
         debug!(root = %cli.repo_path.display(), "Opening repository");
-        Repository::load(cli.repo_path)
+        Repository::load(cli.repo_path.clone())
     };
 
     match cli.command {
         Command::Build(command) => command.run(&repository()?),
         Command::Convert(command) => command.run(&repository()?),
+        Command::Diff(command) => command.run(&cli.repo_path),
         Command::Diversion(command) => command.run(&repository()?),
         Command::Fetch(command) => command.run(&repository()?),
         Command::JsonToYaml(command) => command.run(),
