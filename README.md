@@ -27,6 +27,8 @@ nihongoka-source2-kit convert
 nihongoka-source2-kit build -l japanese -o japanese.zip
 ```
 
+`convert` は対象言語の公式訳が `game/` にあれば、言語名に `_official` を付けて毎回書き出す（例: `translate/main/dota_japanese_official.yaml`）。手動翻訳用の `dota_japanese.yaml` は存在しないときだけ空で作成する。配布用 ZIP には手動翻訳だけを使う。
+
 ゲームをインストール済みなら、`fetch --skip-download` に `game/` の親ディレクトリを指定すると、ダウンロードを省略できる。
 
 ZIP のルートは `game/`。元が VPK 内のファイルは、言語別のフォルダに再パックされる（例: `game/dota_japanese/pak01_dir.vpk`）。未翻訳のキーは原文で補完しない。

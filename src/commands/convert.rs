@@ -16,7 +16,7 @@ use tracing::info;
 
 use super::relative_path;
 
-/// Convert base-language game localization files to YAML.
+/// Convert base and official target localizations to YAML.
 #[derive(Args)]
 pub struct Convert {}
 
@@ -35,16 +35,23 @@ impl Convert {
                 };
                 let (destination, format, root) = translation.settings();
 
-                let source = source.replace("$LANG$", language);
-                let source = repository
+                let game_dir = repository
                     .root()
                     .join("game")
-                    .join(relative_path(directory)?)
-                    .join(relative_path(&source)?);
+                    .join(relative_path(directory)?);
+                let convert = |path: &Path| -> Result<String> {
+                    let tokens = read_tokens(path, format, root).with_context(|| {
+                        format!("Failed to read localization from {}", path.display())
+                    })?;
+                    serialize_tokens(&tokens)
+                        .with_context(|| format!("Failed to serialize {}", path.display()))
+                };
+                let input = game_dir.join(relative_path(&source.replace("$LANG$", language))?);
                 let translation_dir = repository.root().join("translate");
                 let base = destination.replace("$LANG$", language);
                 let base = translation_dir.join(relative_path(&base)?);
                 register_destination(&mut destinations, &base)?;
+                outputs.push((base, convert(&input)?));
                 if destination.contains("$LANG$") {
                     for target in manifest
                         .language
@@ -56,14 +63,21 @@ impl Convert {
                         let path = translation_dir.join(relative_path(&path)?);
                         register_destination(&mut destinations, &path)?;
                         missing_translations.push(path);
+
+                        if !source.contains("$LANG$") {
+                            continue;
+                        }
+                        let input =
+                            game_dir.join(relative_path(&source.replace("$LANG$", target))?);
+                        if input.try_exists()? {
+                            let official =
+                                destination.replace("$LANG$", &format!("{target}_official"));
+                            let official = translation_dir.join(relative_path(&official)?);
+                            register_destination(&mut destinations, &official)?;
+                            outputs.push((official, convert(&input)?));
+                        }
                     }
                 }
-                let tokens = read_tokens(&source, format, root).with_context(|| {
-                    format!("Failed to read localization from {}", source.display())
-                })?;
-                let yaml = serialize_tokens(&tokens)
-                    .with_context(|| format!("Failed to serialize {}", source.display()))?;
-                outputs.push((base, yaml));
             }
         }
 
@@ -71,7 +85,7 @@ impl Convert {
         for (path, yaml) in outputs {
             write_yaml(&path, &yaml, true)
                 .with_context(|| format!("Failed to write {}", path.display()))?;
-            info!(path = %path.display(), "Converted base-language asset");
+            info!(path = %path.display(), "Converted localization asset");
         }
         missing_translations.sort();
         for path in missing_translations {
@@ -209,6 +223,50 @@ pub(super) fn write_yaml(path: &Path, yaml: &str, overwrite: bool) -> Result<boo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refreshes_official_targets_without_overwriting_translations() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        fs::write(
+            root.join(".nihongoka.yaml"),
+            r#"
+appid: 570
+language: {base: english, targets: [japanese, french]}
+assets:
+  dota:
+    dota_$LANG$.txt: {translate: main/dota_$LANG$.yaml}
+"#,
+        )?;
+        let game = root.join("game/dota");
+        create_dir_all(&game)?;
+        fs::write(
+            game.join("dota_english.txt"),
+            r#"lang { Tokens { "A" "Hello" } }"#,
+        )?;
+        let input = game.join("dota_japanese.txt");
+        let output = root.join("translate/main");
+        let repo = Repository::load(root.to_owned())?;
+        for value in ["公式", "更新"] {
+            fs::write(&input, format!(r#"lang {{ Tokens {{ "A" "{value}" }} }}"#))?;
+            Convert {}.run(&repo)?;
+            let yaml = fs::read_to_string(output.join("dota_japanese_official.yaml"))?;
+            assert_eq!(
+                serde_saphyr::from_str::<BTreeMap<String, String>>(&yaml)?["A"],
+                value
+            );
+            let manual = output.join("dota_japanese.yaml");
+            if value == "公式" {
+                assert_eq!(fs::read_to_string(&manual)?, "{}\n");
+                fs::write(&manual, "A: 手動")?;
+            }
+            assert_eq!(fs::read_to_string(manual)?, "A: 手動");
+        }
+        assert!(output.join("dota_french.yaml").exists());
+        assert!(!output.join("dota_french_official.yaml").exists());
+        assert!(!output.join("dota_english_official.yaml").exists());
+        Ok(())
+    }
 
     #[test]
     fn separates_tokens_and_skips_values_with_control_characters() -> Result<()> {
