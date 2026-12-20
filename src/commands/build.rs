@@ -45,6 +45,9 @@ impl Build {
                 let Some(translation) = &asset.translate else {
                     continue;
                 };
+                if translation.is_draft() {
+                    continue;
+                }
                 let (template, format, root) = translation.settings();
                 // convert writes the base language to paths without a placeholder.
                 if !template.contains("$LANG$") {
@@ -183,6 +186,8 @@ assets:
     resource/b_$LANG$.txt: {pak: pak01, translate: b_$LANG$.yaml}
     resource/c_$LANG$.txt: {pak: pak01, translate: c_$LANG$.yaml}
     resource/d_$LANG$.txt: {pak: pak01, translate: shared.yaml}
+    resource/draft_$LANG$.txt: {pak: pak01, translate: {path: draft_$LANG$.yaml, draft: true}}
+    resource/loose_$LANG$.txt: {translate: {path: draft_$LANG$.yaml, draft: true}}
   dota_addons/demo:
     resource/addon_$LANG$.txt:
       translate: {path: addon_$LANG$.yaml, format: flat-tokens, root: demo}
@@ -194,6 +199,7 @@ assets:
         fs::write(translations.join("a_japanese.yaml"), "Hello: こんにちは")?;
         fs::write(translations.join("b_japanese.yaml"), "{}")?;
         fs::write(translations.join("shared.yaml"), "Shared: English")?;
+        fs::write(translations.join("draft_japanese.yaml"), "Draft: 下書き")?;
         fs::write(translations.join("addon_japanese.yaml"), "Play: 開始")?;
         let build = Build {
             language: "japanese".into(),

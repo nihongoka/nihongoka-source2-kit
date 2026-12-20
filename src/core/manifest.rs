@@ -41,14 +41,22 @@ pub enum ManifestTranslation {
         #[serde(default)]
         format: LocalizationFormat,
         root: Option<String>,
+        #[serde(default)]
+        draft: bool,
     },
 }
 
 impl ManifestTranslation {
+    pub fn is_draft(&self) -> bool {
+        matches!(self, Self::Config { draft: true, .. })
+    }
+
     pub fn settings(&self) -> (&str, LocalizationFormat, Option<&str>) {
         match self {
             Self::Path(path) => (path, LocalizationFormat::default(), None),
-            Self::Config { path, format, root } => (path, *format, root.as_deref()),
+            Self::Config {
+                path, format, root, ..
+            } => (path, *format, root.as_deref()),
         }
     }
 }
